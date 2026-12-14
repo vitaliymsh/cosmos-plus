@@ -17,4 +17,6 @@ A resize like `?format=webp&w=400` is removed. A `rect` crop is kept, because th
 3. **Load unpacked** and choose this folder
 4. Right-click an image on [cosmos.so](https://www.cosmos.so/explore)
 
+Hold the right mouse button on an image or video frame to select several. More clicks add to the selection. **Download zip** in the top-right bar saves them together. The clipboard can only hold one image, so a set is a zip rather than a copy.
+
 Reload the extension from that page after updating these files.

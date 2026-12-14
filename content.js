@@ -49,6 +49,22 @@ if (!globalThis.__cosmosDownload) {
       font-size: 13px;
       pointer-events: none;
     }
+    .bar {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 4px 4px 16px;
+      border-radius: 20px;
+      background: #fff;
+      color: #141414;
+      box-shadow: 0 12px 40px rgba(0,0,0,.16), 0 0 0 1px rgba(0,0,0,.06);
+      pointer-events: auto;
+    }
+    .bar button { width: auto; height: 40px; padding: 0 14px; }
+    .count { padding-right: 8px; }
   `;
 
   const ICONS = {
@@ -139,7 +155,7 @@ if (!globalThis.__cosmosDownload) {
       host.id = HOST_ID;
       host.style.cssText = "position:fixed;inset:0;z-index:2147483647;pointer-events:none";
       const shadow = host.attachShadow({ mode: "open" });
-      shadow.innerHTML = `<style>${STYLE}</style><div class="menu" hidden></div><div class="toast" hidden></div>`;
+      shadow.innerHTML = `<style>${STYLE}</style><div class="menu" hidden></div><div class="toast" hidden></div><div class="bar" hidden><span class="count"></span><button type="button" data-act="zip">Download zip</button><button type="button" data-act="clear">Done</button></div>`;
       document.documentElement.appendChild(host);
     }
     return host.shadowRoot;
@@ -357,8 +373,235 @@ if (!globalThis.__cosmosDownload) {
     };
   }
 
+  // Chrome's clipboard keeps one image. A selection is a zip instead.
+  const HOLD_MS = 500;
+  const selected = new Map();
+  const outlines = new WeakMap();
+  let selecting = false;
+  let suppressMenu = false;
+  let holdTimer = 0;
+
+  function mediaKey(media) {
+    if (media.src) return originalUrl(media.src);
+    return media.video || media.canvas || media.node;
+  }
+
+  function paint(node, on) {
+    if (!(node instanceof Element) || !node.style) return;
+    if (on) {
+      if (!outlines.has(node)) outlines.set(node, node.style.outline);
+      node.style.outline = "2px solid #141414";
+      node.style.outlineOffset = "3px";
+      return;
+    }
+    if (!outlines.has(node)) return;
+    node.style.outline = outlines.get(node);
+    outlines.delete(node);
+  }
+
+  function renderBar() {
+    const bar = root().querySelector(".bar");
+    const count = selected.size;
+    bar.hidden = !selecting;
+    bar.querySelector(".count").textContent = count === 1 ? "1 selected" : `${count} selected`;
+    bar.querySelector("[data-act='zip']").disabled = count === 0;
+  }
+
+  function toggleSelect(media, forceOn) {
+    const key = mediaKey(media);
+    if (selected.has(key) && !forceOn) {
+      paint(selected.get(key).node, false);
+      selected.delete(key);
+    } else if (!selected.has(key)) {
+      selected.set(key, media);
+      paint(media.node, true);
+    }
+    renderBar();
+  }
+
+  function stopSelecting() {
+    selecting = false;
+    for (const media of selected.values()) paint(media.node, false);
+    selected.clear();
+    renderBar();
+  }
+
+  function startSelecting(media) {
+    selecting = true;
+    closeMenu();
+    toggleSelect(media, true);
+  }
+
+  // Stored zip, no compression. Enough for a handful of images and no library.
+  function crc32(bytes) {
+    let crc = ~0;
+    for (let i = 0; i < bytes.length; i += 1) {
+      crc ^= bytes[i];
+      for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+    }
+    return ~crc >>> 0;
+  }
+
+  function zipStore(files) {
+    const encode = new TextEncoder();
+    const local = [];
+    const central = [];
+    let offset = 0;
+    for (const file of files) {
+      const name = encode.encode(file.name);
+      const crc = crc32(file.data);
+      const header = new DataView(new ArrayBuffer(30));
+      header.setUint32(0, 0x04034b50, true);
+      header.setUint16(4, 20, true);
+      header.setUint32(14, crc, true);
+      header.setUint32(18, file.data.length, true);
+      header.setUint32(22, file.data.length, true);
+      header.setUint16(26, name.length, true);
+      local.push(new Uint8Array(header.buffer), name, file.data);
+      const dir = new DataView(new ArrayBuffer(46));
+      dir.setUint32(0, 0x02014b50, true);
+      dir.setUint16(4, 20, true);
+      dir.setUint16(6, 20, true);
+      dir.setUint32(16, crc, true);
+      dir.setUint32(20, file.data.length, true);
+      dir.setUint32(24, file.data.length, true);
+      dir.setUint16(28, name.length, true);
+      dir.setUint32(42, offset, true);
+      central.push(new Uint8Array(dir.buffer), name);
+      offset += 30 + name.length + file.data.length;
+    }
+    const centralSize = central.reduce((sum, part) => sum + part.length, 0);
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true);
+    end.setUint16(8, files.length, true);
+    end.setUint16(10, files.length, true);
+    end.setUint32(12, centralSize, true);
+    end.setUint32(16, offset, true);
+    const chunks = [...local, ...central, new Uint8Array(end.buffer)];
+    const out = new Uint8Array(chunks.reduce((sum, part) => sum + part.length, 0));
+    let cursor = 0;
+    for (const part of chunks) {
+      out.set(part, cursor);
+      cursor += part.length;
+    }
+    return out;
+  }
+
+  async function zipEntry(media, index, used) {
+    const claim = (name) => {
+      if (!used.has(name)) {
+        used.add(name);
+        return name;
+      }
+      const dot = name.lastIndexOf(".");
+      const stem = dot > 0 ? name.slice(0, dot) : name;
+      const ext = dot > 0 ? name.slice(dot) : "";
+      let n = 2;
+      while (used.has(`${stem}-${n}${ext}`)) n += 1;
+      const next = `${stem}-${n}${ext}`;
+      used.add(next);
+      return next;
+    };
+    if (!media.src || media.video?.videoWidth || media.canvas?.width) {
+      const blob = await displayedPng(media);
+      return { name: claim(`frame-${index + 1}.png`), data: new Uint8Array(await blob.arrayBuffer()) };
+    }
+    const url = originalUrl(media.src);
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("fetch failed");
+    const type = (res.headers.get("content-type") || "").split(";")[0];
+    const ext = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" }[type] || "jpg";
+    const id = new URL(url).pathname.split("/").pop().replace(/\..*$/, "") || `image-${index + 1}`;
+    return { name: claim(`${id}.${ext}`), data: new Uint8Array(await res.arrayBuffer()) };
+  }
+
+  async function downloadZip(items) {
+    const used = new Set();
+    const files = [];
+    for (let i = 0; i < items.length; i += 1) files.push(await zipEntry(items[i], i, used));
+    const ok = await chrome.runtime.sendMessage({
+      type: "download-bytes",
+      buffer: zipStore(files).buffer,
+      filename: "cosmos.zip",
+      mime: "application/zip",
+    });
+    if (!ok) throw new Error("download");
+  }
+
+  function bindBar() {
+    const bar = root().querySelector(".bar");
+    if (bar.dataset.bound) return;
+    bar.dataset.bound = "1";
+    bar.onclick = async (event) => {
+      const button = event.target.closest("button");
+      if (!button || button.disabled) return;
+      if (button.dataset.act === "clear") {
+        stopSelecting();
+        return;
+      }
+      button.disabled = true;
+      try {
+        await downloadZip([...selected.values()]);
+        toast("Download started");
+        stopSelecting();
+      } catch {
+        toast("Couldn't download");
+        renderBar();
+      }
+    };
+  }
+
+  // A short right-click still opens the menu. Holding it selects, then
+  // further clicks add more without leaving the page.
+  window.addEventListener("pointerdown", (event) => {
+    if (event.button !== 2) return;
+    const media = mediaFrom(event);
+    if (!media) return;
+    if (selecting) {
+      suppressMenu = true;
+      toggleSelect(media);
+      return;
+    }
+    const originX = event.clientX;
+    const originY = event.clientY;
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(() => {
+      holdTimer = 0;
+      suppressMenu = true;
+      startSelecting(media);
+    }, HOLD_MS);
+    const cancel = () => clearTimeout(holdTimer);
+    const move = (next) => {
+      if (Math.hypot(next.clientX - originX, next.clientY - originY) > 12) cancel();
+    };
+    const up = () => {
+      cancel();
+      window.removeEventListener("pointermove", move, true);
+      window.removeEventListener("pointerup", up, true);
+      window.removeEventListener("pointercancel", up, true);
+    };
+    window.addEventListener("pointermove", move, true);
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", up, true);
+  }, true);
+
+  window.addEventListener("click", (event) => {
+    if (!selecting || event.button !== 0 || event.target?.id === HOST_ID) return;
+    const media = mediaFrom(event);
+    if (!media) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    toggleSelect(media);
+  }, true);
+
   window.addEventListener("contextmenu", (event) => {
     if (event.target?.id === HOST_ID) return;
+    if (suppressMenu || selecting) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      suppressMenu = false;
+      return;
+    }
     const media = mediaFrom(event);
     if (!media) return;
     // preventDefault blocks the browser menu. Stopping propagation would
@@ -366,6 +609,8 @@ if (!globalThis.__cosmosDownload) {
     event.preventDefault();
     openMenu(event, media);
   }, true);
+
+  bindBar();
 
   window.addEventListener("mousedown", (event) => {
     const host = document.getElementById(HOST_ID);
@@ -376,7 +621,9 @@ if (!globalThis.__cosmosDownload) {
   }, true);
 
   window.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") closeMenu();
+    if (event.key !== "Escape") return;
+    if (selecting) stopSelecting();
+    else closeMenu();
   }, true);
 
   window.addEventListener("scroll", closeMenu, true);
