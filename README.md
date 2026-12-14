@@ -1,6 +1,6 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<img src="icons/icon.svg" width="64" height="64" alt="">
 
-# Cosmos Download
+# cosmos+
 
 Chrome extension that replaces the cosmos.so right-click menu. Their menu only offers **Copy link** and blocks the browser one. This one offers:
 
@@ -17,6 +17,6 @@ A resize like `?format=webp&w=400` is removed. A `rect` crop is kept, because th
 3. **Load unpacked** and choose this folder
 4. Right-click an image on [cosmos.so](https://www.cosmos.so/explore)
 
-Hold the right mouse button on an image or video frame to select several. More clicks add to the selection. **Download zip** in the top-right bar saves them together. The clipboard can only hold one image, so a set is a zip rather than a copy.
+Drag across the page the way Cosmos already does. **Download zip** appears on their selection bar, next to Save, and uses the pictures they marked. It goes away with that bar. The clipboard can only hold one image, so a set is a zip rather than a copy.
 
 Reload the extension from that page after updating these files.

@@ -49,22 +49,6 @@ if (!globalThis.__cosmosDownload) {
       font-size: 13px;
       pointer-events: none;
     }
-    .bar {
-      position: fixed;
-      top: 16px;
-      right: 16px;
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      padding: 4px 4px 4px 16px;
-      border-radius: 20px;
-      background: #fff;
-      color: #141414;
-      box-shadow: 0 12px 40px rgba(0,0,0,.16), 0 0 0 1px rgba(0,0,0,.06);
-      pointer-events: auto;
-    }
-    .bar button { width: auto; height: 40px; padding: 0 14px; }
-    .count { padding-right: 8px; }
   `;
 
   const ICONS = {
@@ -135,7 +119,7 @@ if (!globalThis.__cosmosDownload) {
       const src = cssImage(node);
       if (src) return { src, node };
     }
-    const tile = target?.closest("[data-testid='element-tile'], [data-testid='element-tile-content'], [data-testid='element-overlay']");
+    const tile = target?.closest("[data-testid='element-tile'], [data-testid='element-tile-content'], [data-testid='element-tile-link'], [data-testid='element-overlay']");
     const inner = tile?.querySelector("img, video, canvas");
     const found = inner && mediaOf(inner);
     if (found) return found;
@@ -150,12 +134,13 @@ if (!globalThis.__cosmosDownload) {
 
   function root() {
     let host = document.getElementById(HOST_ID);
-    if (!host) {
+    if (host && host.shadowRoot?.querySelector(".pick, .marks")) host.remove();
+    if (!document.getElementById(HOST_ID)) {
       host = document.createElement("div");
       host.id = HOST_ID;
       host.style.cssText = "position:fixed;inset:0;z-index:2147483647;pointer-events:none";
       const shadow = host.attachShadow({ mode: "open" });
-      shadow.innerHTML = `<style>${STYLE}</style><div class="menu" hidden></div><div class="toast" hidden></div><div class="bar" hidden><span class="count"></span><button type="button" data-act="zip">Download zip</button><button type="button" data-act="clear">Done</button></div>`;
+      shadow.innerHTML = `<style>${STYLE}</style><div class="menu" hidden></div><div class="toast" hidden></div>`;
       document.documentElement.appendChild(host);
     }
     return host.shadowRoot;
@@ -373,65 +358,6 @@ if (!globalThis.__cosmosDownload) {
     };
   }
 
-  // Chrome's clipboard keeps one image. A selection is a zip instead.
-  const HOLD_MS = 500;
-  const selected = new Map();
-  const outlines = new WeakMap();
-  let selecting = false;
-  let suppressMenu = false;
-  let holdTimer = 0;
-
-  function mediaKey(media) {
-    if (media.src) return originalUrl(media.src);
-    return media.video || media.canvas || media.node;
-  }
-
-  function paint(node, on) {
-    if (!(node instanceof Element) || !node.style) return;
-    if (on) {
-      if (!outlines.has(node)) outlines.set(node, node.style.outline);
-      node.style.outline = "2px solid #141414";
-      node.style.outlineOffset = "3px";
-      return;
-    }
-    if (!outlines.has(node)) return;
-    node.style.outline = outlines.get(node);
-    outlines.delete(node);
-  }
-
-  function renderBar() {
-    const bar = root().querySelector(".bar");
-    const count = selected.size;
-    bar.hidden = !selecting;
-    bar.querySelector(".count").textContent = count === 1 ? "1 selected" : `${count} selected`;
-    bar.querySelector("[data-act='zip']").disabled = count === 0;
-  }
-
-  function toggleSelect(media, forceOn) {
-    const key = mediaKey(media);
-    if (selected.has(key) && !forceOn) {
-      paint(selected.get(key).node, false);
-      selected.delete(key);
-    } else if (!selected.has(key)) {
-      selected.set(key, media);
-      paint(media.node, true);
-    }
-    renderBar();
-  }
-
-  function stopSelecting() {
-    selecting = false;
-    for (const media of selected.values()) paint(media.node, false);
-    selected.clear();
-    renderBar();
-  }
-
-  function startSelecting(media) {
-    selecting = true;
-    closeMenu();
-    toggleSelect(media, true);
-  }
-
   // Stored zip, no compression. Enough for a handful of images and no library.
   function crc32(bytes) {
     let crc = ~0;
@@ -528,80 +454,87 @@ if (!globalThis.__cosmosDownload) {
     if (!ok) throw new Error("download");
   }
 
-  function bindBar() {
-    const bar = root().querySelector(".bar");
-    if (bar.dataset.bound) return;
-    bar.dataset.bound = "1";
-    bar.onclick = async (event) => {
-      const button = event.target.closest("button");
-      if (!button || button.disabled) return;
-      if (button.dataset.act === "clear") {
-        stopSelecting();
+  // Cosmos drag-select marks tiles with data-selected and shows its own bar
+  // (count, Save, Done). Download zip is added there, and removed with it.
+  function selectedMedia() {
+    const seen = new Set();
+    const items = [];
+    for (const tile of document.querySelectorAll("[data-selected]")) {
+      if (tile.getAttribute("data-selected") === "false") continue;
+      const nodes = tile.matches("img, video, canvas") ? [tile] : [...tile.querySelectorAll("img, video, canvas")];
+      for (const node of nodes) {
+        const rect = node.getBoundingClientRect();
+        if (rect.width < 48 || rect.height < 48) continue;
+        const media = mediaOf(node);
+        if (!media) continue;
+        const key = media.src ? originalUrl(media.src) : node;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        items.push(media);
+      }
+    }
+    return items;
+  }
+
+  function selectionBar() {
+    let best = null;
+    let bestTop = -1;
+    for (const node of document.querySelectorAll("body *")) {
+      if (node.closest(`#${HOST_ID}`)) continue;
+      const style = getComputedStyle(node);
+      if (style.position !== "fixed" && style.position !== "sticky") continue;
+      const buttons = [...node.querySelectorAll("button")].filter((button) => !button.dataset.cosmosZip);
+      if (!/\bselected\b/i.test(node.innerText || "")) continue;
+      if (buttons.length < 2 || buttons.length > 6) continue;
+      const rect = node.getBoundingClientRect();
+      if (rect.width < 160 || rect.height < 36 || rect.height > 140 || rect.bottom < 0) continue;
+      if (rect.top > bestTop) {
+        best = node;
+        bestTop = rect.top;
+      }
+    }
+    return best;
+  }
+
+  function attachZip() {
+    const hasSelection = [...document.querySelectorAll("[data-selected]")].some((node) => node.getAttribute("data-selected") !== "false");
+    if (!hasSelection) {
+      document.querySelector("[data-cosmos-zip]")?.remove();
+      return;
+    }
+    const bar = selectionBar();
+    if (!bar || bar.querySelector("[data-cosmos-zip]")) return;
+    document.querySelector("[data-cosmos-zip]")?.remove();
+    const sample = [...bar.querySelectorAll("button")].find((button) => !button.dataset.cosmosZip);
+    const done = [...bar.querySelectorAll("button")].find((button) => /done/i.test(button.textContent || ""));
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.cosmosZip = "1";
+    button.className = sample?.className || "";
+    button.textContent = "Download zip";
+    button.addEventListener("click", async (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const items = selectedMedia();
+      if (!items.length) {
+        toast("Nothing selected");
         return;
       }
       button.disabled = true;
       try {
-        await downloadZip([...selected.values()]);
+        await downloadZip(items);
         toast("Download started");
-        stopSelecting();
       } catch {
         toast("Couldn't download");
-        renderBar();
       }
-    };
+      button.disabled = false;
+    });
+    if (done) done.before(button);
+    else bar.append(button);
   }
-
-  // A short right-click still opens the menu. Holding it selects, then
-  // further clicks add more without leaving the page.
-  window.addEventListener("pointerdown", (event) => {
-    if (event.button !== 2) return;
-    const media = mediaFrom(event);
-    if (!media) return;
-    if (selecting) {
-      suppressMenu = true;
-      toggleSelect(media);
-      return;
-    }
-    const originX = event.clientX;
-    const originY = event.clientY;
-    clearTimeout(holdTimer);
-    holdTimer = setTimeout(() => {
-      holdTimer = 0;
-      suppressMenu = true;
-      startSelecting(media);
-    }, HOLD_MS);
-    const cancel = () => clearTimeout(holdTimer);
-    const move = (next) => {
-      if (Math.hypot(next.clientX - originX, next.clientY - originY) > 12) cancel();
-    };
-    const up = () => {
-      cancel();
-      window.removeEventListener("pointermove", move, true);
-      window.removeEventListener("pointerup", up, true);
-      window.removeEventListener("pointercancel", up, true);
-    };
-    window.addEventListener("pointermove", move, true);
-    window.addEventListener("pointerup", up, true);
-    window.addEventListener("pointercancel", up, true);
-  }, true);
-
-  window.addEventListener("click", (event) => {
-    if (!selecting || event.button !== 0 || event.target?.id === HOST_ID) return;
-    const media = mediaFrom(event);
-    if (!media) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    toggleSelect(media);
-  }, true);
 
   window.addEventListener("contextmenu", (event) => {
     if (event.target?.id === HOST_ID) return;
-    if (suppressMenu || selecting) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      suppressMenu = false;
-      return;
-    }
     const media = mediaFrom(event);
     if (!media) return;
     // preventDefault blocks the browser menu. Stopping propagation would
@@ -610,7 +543,24 @@ if (!globalThis.__cosmosDownload) {
     openMenu(event, media);
   }, true);
 
-  bindBar();
+  let zipFrame = 0;
+  const watchSelection = () => {
+    cancelAnimationFrame(zipFrame);
+    zipFrame = requestAnimationFrame(attachZip);
+  };
+  const selectionObserver = new MutationObserver(watchSelection);
+  const observeSelection = () => {
+    if (!document.body) return;
+    selectionObserver.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["data-selected"],
+    });
+    attachZip();
+  };
+  if (document.body) observeSelection();
+  else document.addEventListener("DOMContentLoaded", observeSelection, { once: true });
 
   window.addEventListener("mousedown", (event) => {
     const host = document.getElementById(HOST_ID);
@@ -621,9 +571,7 @@ if (!globalThis.__cosmosDownload) {
   }, true);
 
   window.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
-    if (selecting) stopSelecting();
-    else closeMenu();
+    if (event.key === "Escape") closeMenu();
   }, true);
 
   window.addEventListener("scroll", closeMenu, true);
