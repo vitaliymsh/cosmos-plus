@@ -2,12 +2,18 @@ name: Publish
 
 on:
   push:
-    tags:
-      - "v*"
+    branches:
+      - main
+    paths:
+      - manifest.json
+      - content.js
+      - background.js
+      - icons/**
+      - .github/workflows/publish.yml
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: chrome-web-store
@@ -18,6 +24,41 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Require store credentials
+        env:
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+          CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+          CWS_EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
+        run: |
+          missing=0
+          for name in CWS_CLIENT_ID CWS_CLIENT_SECRET CWS_REFRESH_TOKEN CWS_PUBLISHER_ID CWS_EXTENSION_ID; do
+            if [ -z "${!name}" ]; then
+              echo "Missing secret $name"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Raise the patch version
+        id: version
+        run: |
+          python3 - << 'PY'
+          import json, os
+          from pathlib import Path
+          path = Path("manifest.json")
+          data = json.loads(path.read_text())
+          parts = [int(part) for part in data["version"].split(".")]
+          while len(parts) < 3:
+              parts.append(0)
+          parts[2] += 1
+          data["version"] = ".".join(str(part) for part in parts[:3])
+          path.write_text(json.dumps(data, indent=2) + "\n")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as handle:
+              handle.write(f"version={data['version']}\n")
+          PY
 
       - name: Pack the extension
         run: zip -r cosmos-plus.zip manifest.json content.js background.js icons
@@ -31,3 +72,11 @@ jobs:
           publisher-id: ${{ secrets.CWS_PUBLISHER_ID }}
           item-id: ${{ secrets.CWS_EXTENSION_ID }}
           zip: cosmos-plus.zip
+
+      - name: Commit the version
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add manifest.json
+          git commit -m "chore: release ${{ steps.version.outputs.version }}"
+          git push

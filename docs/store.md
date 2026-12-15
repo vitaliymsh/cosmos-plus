@@ -35,9 +35,7 @@ The store requires one screenshot, 1280×800 or 640×400. Capture the right-clic
 
 ## Publishing
 
-The first package has to be uploaded in the [Developer Dashboard](https://chrome.google.com/webstore/devconsole). The API cannot create an item. Fill in the listing and the privacy tab there, and turn on 2-step verification for the Google account.
-
-After that, a tag such as `v1.0.1` runs `.github/workflows/publish.yml`. Raise `version` in `manifest.json` before the tag. The store rejects an upload whose version is not higher than the one already published.
+Upload the first package in the [Developer Dashboard](https://chrome.google.com/webstore/devconsole), including the listing and the privacy tab. Turn on 2-step verification for the Google account. Later pushes of the extension to `main` publish on their own. The workflow raises the patch number, uploads the zip, and commits that version. A push that does not change the extension does not publish.
 
 Create an OAuth client and a refresh token with the scope `https://www.googleapis.com/auth/chromewebstore`, as described in [Use the Chrome Web Store API](https://developer.chrome.com/docs/webstore/using-api). Leave the consent screen in production. A testing screen expires the refresh token after seven days.
 
@@ -50,5 +48,3 @@ Add these repository secrets:
 | `CWS_REFRESH_TOKEN` | Token from the scope above |
 | `CWS_PUBLISHER_ID` | Account page in the Developer Dashboard |
 | `CWS_EXTENSION_ID` | The item id, 32 characters |
-
-`workflow_dispatch` on the Publish workflow uploads the current `main` commit the same way.
