@@ -1,0 +1,33 @@
+name: Publish
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chrome-web-store
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pack the extension
+        run: zip -r cosmos-plus.zip manifest.json content.js background.js icons
+
+      - name: Upload to the Chrome Web Store
+        uses: hamzahamidi/publish-to-chrome-web-store@v1
+        with:
+          client-id: ${{ secrets.CWS_CLIENT_ID }}
+          client-secret: ${{ secrets.CWS_CLIENT_SECRET }}
+          refresh-token: ${{ secrets.CWS_REFRESH_TOKEN }}
+          publisher-id: ${{ secrets.CWS_PUBLISHER_ID }}
+          item-id: ${{ secrets.CWS_EXTENSION_ID }}
+          zip: cosmos-plus.zip
