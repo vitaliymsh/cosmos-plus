@@ -1,6 +1,6 @@
 # Chrome Web Store
 
-Upload `dist/cosmos-plus-1.0.0.zip`. The archive contains `manifest.json`, `content.js`, `background.js`, and `icons/`.
+Run `python3 scripts/pack.py` and zip `dist/chrome`. The archive contains `manifest.json`, `content.js`, `background.js`, and `icons/`.
 
 ## Fields
 
