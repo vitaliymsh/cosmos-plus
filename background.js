@@ -10,6 +10,34 @@ function decodeBuffer(value) {
   return bytes;
 }
 
+function bytesToBase64(bytes) {
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+// Firefox event pages can mint blob: URLs. Chrome MV3 workers cannot, and
+// Firefox downloads.download() still rejects data: URLs.
+async function downloadUrlFor(blob) {
+  if (typeof URL.createObjectURL === "function") {
+    const url = URL.createObjectURL(blob);
+    return {
+      url,
+      revoke() {
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      },
+    };
+  }
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  return {
+    url: `data:${blob.type || "application/octet-stream"};base64,${bytesToBase64(bytes)}`,
+    revoke() {},
+  };
+}
+
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg.type === "download") {
     chrome.downloads.download({
@@ -24,16 +52,17 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   }
   if (msg.type === "download-bytes") {
     const blob = new Blob([decodeBuffer(msg.buffer)], { type: msg.mime || "image/png" });
-    const url = URL.createObjectURL(blob);
-    chrome.downloads.download({
-      url,
-      filename: msg.filename || "cosmos.png",
-      conflictAction: "uniquify",
-      saveAs: false,
-    }, (id) => {
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-      sendResponse(!chrome.runtime.lastError && id != null);
-    });
+    downloadUrlFor(blob).then((download) => {
+      chrome.downloads.download({
+        url: download.url,
+        filename: msg.filename || "cosmos.png",
+        conflictAction: "uniquify",
+        saveAs: false,
+      }, (id) => {
+        download.revoke();
+        sendResponse(!chrome.runtime.lastError && id != null);
+      });
+    }, () => sendResponse(false));
     return true;
   }
 });
