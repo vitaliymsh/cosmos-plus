@@ -18,4 +18,4 @@ The clipboard holds one image, so a selection is saved as a zip.
 
 ## Permissions
 
-The `downloads` permission saves the file you asked for and opens it. The extension runs only on cosmos.so. It does not upload images or account data.
+The `downloads` permission saves the file you asked for. `downloads.open` opens that file. The extension runs only on cosmos.so. It does not upload images or account data.

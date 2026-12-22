@@ -71,6 +71,10 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
 chrome.downloads.onChanged.addListener((delta) => {
   if (delta.state?.current !== "complete") return;
   chrome.downloads.search({ id: delta.id }, (items) => {
-    if (ours(items[0])) chrome.downloads.open(delta.id);
+    if (ours(items[0])) {
+      chrome.downloads.open(delta.id, () => {
+        void chrome.runtime.lastError;
+      });
+    }
   });
 });

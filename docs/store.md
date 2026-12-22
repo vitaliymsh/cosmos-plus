@@ -23,7 +23,7 @@ The extension runs only on cosmos.so. It does not send images or account data an
 
 In the privacy tab, state that the extension does not collect user data.
 
-`downloads` is used to save a file the user asked for and to open it. Nothing is uploaded.
+`downloads` is used to save a file the user asked for. `downloads.open` opens that file. Nothing is uploaded.
 
 ## Single purpose
 
