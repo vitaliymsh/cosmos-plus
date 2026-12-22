@@ -163,6 +163,18 @@ if (!globalThis.__cosmosDownload) {
     return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none">${ICONS[name]}</svg>`;
   }
 
+  // Chrome JSON-serializes extension messages, so an ArrayBuffer arrives as {}.
+  // Base64 survives Chrome and Firefox.
+  function encodeBuffer(buffer) {
+    const bytes = new Uint8Array(buffer);
+    let binary = "";
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+    }
+    return btoa(binary);
+  }
+
   const pngCache = new Map();
 
   function pngFromBlob(blob) {
@@ -333,7 +345,7 @@ if (!globalThis.__cosmosDownload) {
         png.then(async (blob) => {
           const ok = await chrome.runtime.sendMessage({
             type: "download-bytes",
-            buffer: await blob.arrayBuffer(),
+            buffer: encodeBuffer(await blob.arrayBuffer()),
             filename: "cosmos-frame.png",
             mime: "image/png",
           });
@@ -447,7 +459,7 @@ if (!globalThis.__cosmosDownload) {
     for (let i = 0; i < items.length; i += 1) files.push(await zipEntry(items[i], i, used));
     const ok = await chrome.runtime.sendMessage({
       type: "download-bytes",
-      buffer: zipStore(files).buffer,
+      buffer: encodeBuffer(zipStore(files).buffer),
       filename: "cosmos.zip",
       mime: "application/zip",
     });

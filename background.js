@@ -2,6 +2,14 @@ function ours(item) {
   return item?.byExtensionId === chrome.runtime.id;
 }
 
+function decodeBuffer(value) {
+  if (typeof value !== "string") return value;
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg.type === "download") {
     chrome.downloads.download({
@@ -15,7 +23,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     return true;
   }
   if (msg.type === "download-bytes") {
-    const blob = new Blob([msg.buffer], { type: msg.mime || "image/png" });
+    const blob = new Blob([decodeBuffer(msg.buffer)], { type: msg.mime || "image/png" });
     const url = URL.createObjectURL(blob);
     chrome.downloads.download({
       url,
