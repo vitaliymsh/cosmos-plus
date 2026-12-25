@@ -30,7 +30,6 @@ concurrency:
 
 jobs:
   publish:
-    if: ${{ !contains(github.event.head_commit.message, '[skip ci]') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -54,17 +53,16 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
       - name: Raise the Firefox patch version
         if: steps.creds.outputs.ready == 'true'
         id: version
         run: |
           version=$(python3 scripts/bump.py manifest.firefox.json)
           echo "version=$version" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/setup-node@v4
-        if: steps.creds.outputs.ready == 'true'
-        with:
-          node-version: 20
 
       - name: Pack the Firefox tree
         if: steps.creds.outputs.ready == 'true'
@@ -94,4 +92,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add manifest.firefox.json
           git commit -m "chore: release firefox ${{ steps.version.outputs.version }} [skip ci]"
-          git push
+          git push origin HEAD:main

@@ -25,11 +25,11 @@ Usage is in [docs/usage.md](docs/usage.md). The Chrome store listing is in [docs
 ## Publishing
 
 `build.yml` runs `scripts/pack.py` on every push and uploads both zips as a run
-artifact; pushing a tag also attaches them to that release. Upload them by hand in
-each store, or add the repository secrets listed in [docs/store.md](docs/store.md)
-and [docs/firefox.md](docs/firefox.md) to let `publish-chrome.yml` and
-`publish-firefox.yml` do it. Both stay dormant, and warn instead of failing, until
-those secrets exist.
+artifact; pushing a tag also attaches them to that release, which is the manual
+route. With the repository secrets from [docs/store.md](docs/store.md) and
+[docs/firefox.md](docs/firefox.md) in place, `publish-chrome.yml` and
+`publish-firefox.yml` do it themselves, each one only when its own files change.
+A missing secret makes a publish job warn and skip rather than fail.
 
 ## License
 
