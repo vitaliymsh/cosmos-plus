@@ -19,6 +19,7 @@ on:
       - icons/**
       - scripts/pack.py
       - scripts/bump.py
+      - scripts/amo-metadata.json
   workflow_dispatch:
 
 permissions:
@@ -84,6 +85,7 @@ jobs:
             --api-key "$AMO_JWT_ISSUER" \
             --api-secret "$AMO_JWT_SECRET" \
             --channel listed \
+            --amo-metadata scripts/amo-metadata.json \
             --approval-timeout 0
 
       - name: Commit the version

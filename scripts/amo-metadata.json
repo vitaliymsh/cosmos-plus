@@ -1,0 +1,11 @@
+{
+  "name": "cosmos+",
+  "summary": "Download, copy, or zip the images and video frames you are already viewing on cosmos.so.",
+  "categories": {
+    "firefox": ["photos-music-videos"]
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/vitaliymsh/cosmos-plus",
+  "support_email": "vitaliymsh@gmail.com",
+  "privacy_policy": "cosmos+ reads an image or video frame already visible on cosmos.so only when you choose Download, Copy, or Download zip. It saves that file on your device or copies it to the clipboard. It does not send images, page content, or account data to the developer or to any other server. It does not collect personal information and it does not use analytics."
+}

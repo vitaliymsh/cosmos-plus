@@ -70,3 +70,8 @@ Create API credentials under [Manage API Keys](https://addons.mozilla.org/develo
 | --- | --- |
 | `AMO_JWT_ISSUER` | JWT issuer from the API key page |
 | `AMO_JWT_SECRET` | JWT secret from the same page |
+
+The listing fields travel with the submission: `scripts/amo-metadata.json` carries
+the name, summary, category, MIT license, homepage, support email, and privacy
+policy, and `web-ext sign --amo-metadata` sends it, so the first upload fills the
+listing instead of leaving it for the dashboard.
