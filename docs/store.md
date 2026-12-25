@@ -35,13 +35,15 @@ The store requires one screenshot, 1280×800 or 640×400. Capture the right-clic
 
 ## Publishing
 
-Upload the first package in the [Developer Dashboard](https://chrome.google.com/webstore/devconsole), including the listing and the privacy tab. Turn on 2-step verification for the Google account.
+Upload the first package in the [Developer Dashboard](https://chrome.google.com/webstore/devconsole), including the listing and the privacy tab. Turn on 2-step verification for the Google account. The first version has to be uploaded there by hand, since the API cannot create a new item.
 
-A push to `main` that changes `manifest.json`, `content.js`, `background.js`, `icons/`, or the pack scripts runs `publish-chrome.yml`. It raises the patch version in `manifest.json`, packs `dist/chrome`, uploads it, and commits the new version with `[skip ci]` so the bump does not publish again. Firefox publishes from its own workflow, described in [firefox.md](firefox.md), so a Firefox-only change never uploads here.
+After that you can either upload each version by hand, or let `publish-chrome.yml` do it. That workflow is dormant until the secrets below exist: it warns and skips rather than failing, then raises the patch version in `manifest.json`, packs `dist/chrome`, uploads it, and commits the new version with `[skip ci]` so the bump does not publish again.
+
+To upload by hand, take the Chrome zip from the `build.yml` run, or run `python3 scripts/pack.py` and zip `dist/chrome`.
 
 Create an OAuth client and a refresh token with the scope `https://www.googleapis.com/auth/chromewebstore`, as described in [Use the Chrome Web Store API](https://developer.chrome.com/docs/webstore/using-api). Leave the consent screen in production. A testing screen expires the refresh token after seven days.
 
-Add these repository secrets:
+Only for the automated path, add these repository secrets. Uploading by hand needs none of them:
 
 | Secret | Where to copy it |
 | --- | --- |
