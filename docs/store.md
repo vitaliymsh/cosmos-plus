@@ -35,7 +35,7 @@ The store requires one screenshot, 1280×800 or 640×400. Capture the right-clic
 
 ## Publishing
 
-Upload the first package in the [Developer Dashboard](https://chrome.google.com/webstore/devconsole), including the listing and the privacy tab. Turn on 2-step verification for the Google account. The first version has to be uploaded there by hand, since the API cannot create a new item.
+Upload the first package in the [Developer Dashboard](https://chrome.google.com/webstore/devconsole), including the listing and the privacy tab. Turn on 2-step verification for the Google account. A brand-new item has to be created there by hand, since the API has no method to create one; cosmos+ already exists, so from here every version uploads itself. The listing text and screenshot stay dashboard-only either way.
 
 After that you can either upload each version by hand, or let `publish-chrome.yml` do it. That workflow is dormant until the secrets below exist: it warns and skips rather than failing, then raises the patch version in `manifest.json`, packs `dist/chrome`, uploads it, and commits the new version with `[skip ci]` so the bump does not publish again.
 
