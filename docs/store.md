@@ -37,7 +37,7 @@ The store requires one screenshot, 1280×800 or 640×400. Capture the right-clic
 
 Upload the first package in the [Developer Dashboard](https://chrome.google.com/webstore/devconsole), including the listing and the privacy tab. Turn on 2-step verification for the Google account. A brand-new item has to be created there by hand, since the API has no method to create one; cosmos+ already exists, so from here every version uploads itself. The listing text and screenshot stay dashboard-only either way.
 
-After that you can either upload each version by hand, or let `publish-chrome.yml` do it: on a push that changes `manifest.json`, `content.js`, `background.js`, `icons/`, or the pack scripts it raises the patch version in `manifest.json`, packs `dist/chrome`, uploads it, and commits the new version with `[skip ci]` so the bump does not publish again. If any secret below is missing it warns and skips instead of failing, so a clone without credentials stays green.
+After that you can either upload each version by hand, or let `publish-chrome.yml` do it: on a push that changes `manifest.json`, `content.js`, `background.js`, or `icons/` it raises the patch version in `manifest.json`, packs `dist/chrome`, uploads it, and commits the new version with `[skip ci]` so the bump does not publish again. If any secret below is missing it warns and skips instead of failing, so a clone without credentials stays green.
 
 To upload by hand, take the Chrome zip from the `build.yml` run, or run `python3 scripts/pack.py` and zip `dist/chrome`.
 

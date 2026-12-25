@@ -62,7 +62,7 @@ manifest is generated, from `manifest.json` plus `manifest.firefox.json`, so
 
 Upload the zip by hand at [addons.mozilla.org/developers](https://addons.mozilla.org/developers/): take the Firefox zip from the `build.yml` run, or run `python3 scripts/pack.py` and zip `dist/firefox`. Mozilla signs it there, so no API keys are needed.
 
-To let `publish-firefox.yml` submit for you instead, add the two secrets below. Until they exist the workflow warns and skips rather than failing. Once they do, a push to `main` that changes `manifest.firefox.json`, `manifest.json`, `content.js`, `background.js`, `icons/`, or the pack scripts raises the patch version in `manifest.firefox.json`, packs `dist/firefox`, submits it with `web-ext sign --channel listed`, and commits the new version with `[skip ci]` so the bump does not publish again.
+To let `publish-firefox.yml` submit for you instead, add the two secrets below. Until they exist the workflow warns and skips rather than failing. Once they do, a push to `main` that changes `manifest.firefox.json`, `manifest.json`, `content.js`, `background.js`, or `icons/` raises the patch version in `manifest.firefox.json`, packs `dist/firefox`, submits it with `web-ext sign --channel listed`, and commits the new version with `[skip ci]` so the bump does not publish again.
 
 Create API credentials under [Manage API Keys](https://addons.mozilla.org/developers/addon/api/key/) on the AMO developer hub, then add them as repository secrets:
 

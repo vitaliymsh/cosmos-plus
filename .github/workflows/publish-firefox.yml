@@ -17,8 +17,6 @@ on:
       - content.js
       - background.js
       - icons/**
-      - scripts/pack.py
-      - scripts/bump.py
   workflow_dispatch:
 
 permissions:
