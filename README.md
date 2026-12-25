@@ -22,6 +22,13 @@ Browser extension for saving images and video frames on [cosmos.so](https://www.
 
 Usage is in [docs/usage.md](docs/usage.md). The Chrome store listing is in [docs/store.md](docs/store.md). Firefox notes are in [docs/firefox.md](docs/firefox.md).
 
+## Publishing
+
+Two workflows publish on their own, each only when its own package changes:
+`publish-chrome.yml` and `publish-firefox.yml`. The store fields and the repository
+secrets each one needs are in [docs/store.md](docs/store.md) and
+[docs/firefox.md](docs/firefox.md).
+
 ## License
 
 [MIT](LICENSE).

@@ -1,0 +1,82 @@
+name: Publish to Firefox Add-ons
+
+# Runs only when something the Firefox package contains changes. A Chrome-only
+# edit, such as a permission in manifest.json, still reaches Firefox because its
+# manifest is built from that file plus the overlay.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - manifest.firefox.json
+      - manifest.json
+      - content.js
+      - background.js
+      - icons/**
+      - scripts/pack.py
+      - scripts/bump.py
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: store-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: ${{ !contains(github.event.head_commit.message, '[skip ci]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Require store credentials
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          missing=0
+          for name in AMO_JWT_ISSUER AMO_JWT_SECRET; do
+            if [ -z "${!name}" ]; then
+              echo "Missing secret $name"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Raise the Firefox patch version
+        id: version
+        run: |
+          version=$(python3 scripts/bump.py manifest.firefox.json)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Pack the Firefox tree
+        run: python3 scripts/pack.py
+
+      # --approval-timeout is in milliseconds. Zero means submit and stop rather
+      # than hold the job open waiting for a human reviewer to approve the add-on.
+      - name: Sign and upload to addons.mozilla.org
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          npx --yes web-ext@10 sign \
+            --source-dir dist/firefox \
+            --artifacts-dir dist/artifacts \
+            --api-key "$AMO_JWT_ISSUER" \
+            --api-secret "$AMO_JWT_SECRET" \
+            --channel listed \
+            --approval-timeout 0
+
+      - name: Commit the version
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add manifest.firefox.json
+          git commit -m "chore: release firefox ${{ steps.version.outputs.version }} [skip ci]"
+          git push

@@ -35,7 +35,9 @@ The store requires one screenshot, 1280×800 or 640×400. Capture the right-clic
 
 ## Publishing
 
-Upload the first package in the [Developer Dashboard](https://chrome.google.com/webstore/devconsole), including the listing and the privacy tab. Turn on 2-step verification for the Google account. Later pushes of the extension to `main` publish on their own. The workflow raises the patch number, uploads the zip, and commits that version. A push that does not change the extension does not publish.
+Upload the first package in the [Developer Dashboard](https://chrome.google.com/webstore/devconsole), including the listing and the privacy tab. Turn on 2-step verification for the Google account.
+
+A push to `main` that changes `manifest.json`, `content.js`, `background.js`, `icons/`, or the pack scripts runs `publish-chrome.yml`. It raises the patch version in `manifest.json`, packs `dist/chrome`, uploads it, and commits the new version with `[skip ci]` so the bump does not publish again. Firefox publishes from its own workflow, described in [firefox.md](firefox.md), so a Firefox-only change never uploads here.
 
 Create an OAuth client and a refresh token with the scope `https://www.googleapis.com/auth/chromewebstore`, as described in [Use the Chrome Web Store API](https://developer.chrome.com/docs/webstore/using-api). Leave the consent screen in production. A testing screen expires the refresh token after seven days.
 
