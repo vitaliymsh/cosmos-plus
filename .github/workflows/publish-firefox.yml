@@ -19,7 +19,6 @@ on:
       - icons/**
       - scripts/pack.py
       - scripts/bump.py
-      - scripts/amo-metadata.json
   workflow_dispatch:
 
 permissions:
